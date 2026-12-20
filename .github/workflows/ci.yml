@@ -1,0 +1,41 @@
+# ================================================================
+# .github/workflows/ci.public.yml
+# ----------------------------------------------------------------
+# PUBLIC-SAFE CI. This file is the ONLY workflow mirrored to the
+# public repo (MANIFEST.public lists it); sync-public.sh renames it
+# to .github/workflows/ci.yml there.
+#
+# It references ONLY public paths (tests/unit/, public src). The
+# private ci.yml references tools/, tests/vcr/, and daemon paths that
+# never ship, so it must stay private.
+#
+# The job is guarded to run only in the public mirror, so this file
+# does not trigger a redundant build in the private repo.
+# ================================================================
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # Public mirror only. The private repo has its own full ci.yml;
+    # adjust the repo name here if the public mirror is renamed.
+    if: ${{ github.repository == 'Neuvik/quantum_mechanic' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: "3.12"
+      - run: uv sync --extra agent --extra mcp
+      - run: uv run pytest tests/unit/ -q
+      # Narrow gate: syntax errors and undefined names only — the class
+      # of bug that means the code literally cannot run.
+      - run: uv run ruff check . --select E9,F63,F7,F82
